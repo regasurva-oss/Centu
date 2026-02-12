@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantumX v53.0 - Native Stable</title>
+    <style>
+        :root { --neon: #00f2ff; --up: #00ff88; --down: #ff3e3e; --bg: #03050a; }
+        body { margin: 0; background: var(--bg); color: #fff; font-family: 'Segoe UI', sans-serif; }
+        header { padding: 15px; border-bottom: 2px solid var(--neon); display: flex; justify-content: space-between; align-items: center; }
+        .app-view { padding: 15px; }
+        .signal-item { 
+            background: #0d1117; padding: 15px; margin-bottom: 10px; border-radius: 8px; 
+            border-left: 4px solid var(--neon); display: flex; justify-content: space-between; align-items: center;
+        }
+        .symbol { font-weight: 800; font-size: 1.1rem; }
+        .price { color: var(--up); font-weight: bold; font-family: monospace; font-size: 1.2rem; }
+        .status-badge { font-size: 10px; padding: 4px 10px; border-radius: 20px; background: #1a1a1a; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-weight: 900; color: var(--neon); letter-spacing: 2px;">QUANTUMX</div>
+    <div id="api-indicator" class="status-badge" style="color: #666;">INITIALIZING...</div>
+</header>
+
+<div class="app-view">
+    <div id="main-list">
+        <p style="text-align:center; color:#444; font-size: 12px;">Menghubungkan ke Feed IHSG...</p>
+    </div>
+</div>
+
+<script>
+    // --- KONFIGURASI ---
+    const API_KEY = '8f65542f-994b-561b-246a-ac928d09';
+    const STOCKS = ["ZATA", "PANI", "IFII", "NASI", "BRMS"];
+    
+    // Gunakan AllOrigins Proxy (Lebih stabil untuk Native Fetch)
+    const PROXY = "https://api.allorigins.win/get?url=";
+
+    async function fetchMarketData() {
+        const indicator = document.getElementById('api-indicator');
+        const listContainer = document.getElementById('main-list');
+        
+        if (!indicator || !listContainer) return;
+
+        try {
+            const targetUrl = `https://api.goapi.id/v1/stock/idx/prices?api_key=${API_KEY}&symbols=${STOCKS.join(',')}`;
+            
+            // Menggunakan Native Fetch
+            const response = await fetch(PROXY + encodeURIComponent(targetUrl));
+            
+            if (!response.ok) throw new Error("Network response was not ok");
+            
+            const rawData = await response.json();
+            const res = JSON.parse(rawData.contents); // AllOrigins membungkus data dalam 'contents'
+
+            if (res.status === "success") {
+                indicator.innerText = "ONLINE";
+                indicator.style.color = "#00ff88";
+                render(res.data.results);
+            } else {
+                throw new Error(res.message || "API Error");
+            }
+        } catch (err) {
+            console.error("Fetch Error:", err);
+            indicator.innerText = "OFFLINE MODE";
+            indicator.style.color = "#ff3e3e";
+            
+            // Fallback Data (Data Penutupan Kamis - IHSG 8.265,35)
+            const fallback = [
+                {symbol: "PANI", close: 15200},
+                {symbol: "BRMS", close: 164},
+                {symbol: "ZATA", close: 50},
+                {symbol: "IFII", close: 165},
+                {symbol: "NASI", close: 88}
+            ];
+            render(fallback);
+        }
+    }
+
+    function render(data) {
+        const listContainer = document.getElementById('main-list');
+        if (!listContainer) return;
+        
+        listContainer.innerHTML = data.map(s => `
+            <div class="signal-item">
+                <div class="symbol">${s.symbol}</div>
+                <div class="price">Rp ${(s.close || 0).toLocaleString('id-ID')}</div>
+            </div>
+        `).join('');
+    }
+
+    // Jalankan sistem
+    window.onload = fetchMarketData;
+
+    // Auto refresh setiap 5 menit (menghemat kuota API)
+    setInterval(fetchMarketData, 300000);
+</script>
+</body>
+</html>
